@@ -5,7 +5,11 @@ Online gyakorlóoldal a hatványozás azonosságaihoz, véletlenszerűen generá
 - azonos alapú hatványok szorzása és osztása
 - szorzat és hányados hatványa
 - hatvány hatványa
+- kitevő típusa választható: egész vagy racionális (törtkitevő, pl. 2/3)
+- gyökös alak: törtkitevős hatvány átírása gyökös alakba és vissza
 - vegyes mód, három nehézségi szinttel
+
+Racionális kitevőnél a választ törtként kell beírni (pl. `2/3`, `-5/4`). Az egyenértékű, nem egyszerűsített tört is elfogadott, a program jelzi az egyszerűsített alakot. A levezetés a kitevő kiszámítását is megmutatja, közös nevezővel.
 
 Az oldal egyetlen önálló fájl (`index.html`), build nélkül működik. Az eredmények a böngésző `localStorage`-ában maradnak meg.
 

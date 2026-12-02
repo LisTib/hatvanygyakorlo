@@ -92,6 +92,8 @@ body {
 .levels > span { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin-right: 4px; }
 .lv { font: inherit; cursor: pointer; background: var(--sheet); color: var(--ink); border: 1px solid var(--line); padding: 5px 14px; }
 .lv[aria-checked="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.levels[hidden] { display: none; }
+.selectors { display: grid; gap: 8px; }
 
 .sheet { background: var(--sheet); border: 1px solid var(--ink); box-shadow: 5px 5px 0 var(--line); padding: 22px clamp(14px, 4vw, 30px) 20px; min-width: 0; }
 .kind { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); margin: 0 0 2px; }
@@ -115,6 +117,23 @@ body {
 .frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.7; margin: 0 .12em; }
 .frac > span:first-child { border-bottom: 2px solid var(--ink); padding: 0 .25em; }
 .frac > span:last-child { padding: 0 .25em; }
+/* Tört a kitevőben és a levezetésben */
+.sf { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.05; font-size: .82em; margin: 0 .06em; }
+.sf > span:first-child { border-bottom: .09em solid currentColor; padding: 0 .14em; }
+.sf > span:last-child { padding: 0 .14em; }
+sup .sf { font-size: .95em; vertical-align: .15em; }
+/* Gyökjel */
+.root { display: inline-flex; align-items: stretch; position: relative; white-space: nowrap; line-height: 1.3; vertical-align: -.3em; margin: 0 .06em; }
+.root.has-i { margin-left: .4em; }
+.root.has-slot { margin-left: 1.5em; }
+.root .rsv { width: .55em; flex: none; overflow: visible; }
+.root .rsv path { fill: none; stroke: currentColor; stroke-width: .07em; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.root .rad { border-top: .07em solid currentColor; padding: .18em .12em 0 .08em; margin-top: .02em; }
+.root .ri { position: absolute; right: calc(100% - .4em); bottom: 50%; font-size: .5em; line-height: 1; white-space: nowrap; }
+.q .root .ri .slot { font-size: 1.5em; width: 1.6em; height: 1.35em; margin: 0; }
+.q.wide .slot { width: 3.6em; }
+.calc { display: inline-block; white-space: normal; margin-top: 6px; font-family: var(--f-body); font-size: .95rem; color: var(--ink-soft); }
+.calc .sf { font-size: .9em; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .btn { font: inherit; font-weight: 600; cursor: pointer; padding: 9px 18px; border: 1px solid var(--ink); background: var(--sheet); color: var(--ink); }
@@ -131,7 +150,7 @@ body {
 
 .solution { margin-top: 12px; padding: 10px 14px; background: var(--paper); border: 1px dashed var(--line); }
 .solution h3 { margin: 0 0 4px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); font-weight: 500; }
-.solution .math { font-family: var(--f-math); font-size: 1.25rem; overflow-x: auto; white-space: nowrap; }
+.solution .math { font-family: var(--f-math); font-size: 1.25rem; overflow-x: auto; white-space: nowrap; line-height: 2; }
 .solution .math sup { font-size: .65em; line-height: 0; }
 
 .rule { background: var(--sheet); border: 1px solid var(--line); padding: 14px 18px; min-width: 0; }
@@ -156,7 +175,7 @@ body {
   <header class="top">
     <div class="brand">
       <h1>Hatványgyakorló</h1>
-      <p>A hatványozás azonosságai, véletlenszerű feladatokkal.</p>
+      <p>A hatványozás azonosságai egész és racionális kitevővel, véletlenszerű feladatokkal.</p>
     </div>
     <div class="tally" aria-label="Összesítés">
       <div class="chip"><small>Sorozat</small><b id="tStreak">0</b></div>
@@ -168,8 +187,13 @@ body {
     <nav class="topics" id="topics" aria-label="Azonosságok"></nav>
 
     <section class="work">
-      <div class="levels" role="radiogroup" aria-label="Nehézség" id="levels">
-        <span>Nehézség</span>
+      <div class="selectors">
+        <div class="levels" role="radiogroup" aria-label="Kitevő" id="modes">
+          <span>Kitevő</span>
+        </div>
+        <div class="levels" role="radiogroup" aria-label="Nehézség" id="levels">
+          <span>Nehézség</span>
+        </div>
       </div>
 
       <article class="sheet" aria-labelledby="qKind">
@@ -210,11 +234,31 @@ const r = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
 const pick = a => a[r(0, a.length - 1)];
 const rnz = (a, b) => { let v = 0; while (v === 0) v = r(a, b); return v; };
 const minus = n => String(n).replace('-', '−');
-const par = n => n < 0 ? '(' + minus(n) + ')' : String(n);
+
+/* Racionális számok (a kitevőkhöz): { n: számláló, d: nevező }, mindig egyszerűsítve, d > 0 */
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a || 1; };
+const lcm = (a, b) => a / gcd(a, b) * b;
+const Q = (n, d = 1) => { if (d < 0) { n = -n; d = -d; } const g = gcd(n, d); return { n: n / g, d: d / g }; };
+const qadd = (x, y) => Q(x.n * y.d + y.n * x.d, x.d * y.d);
+const qsub = (x, y) => Q(x.n * y.d - y.n * x.d, x.d * y.d);
+const qmul = (x, y) => Q(x.n * y.n, x.d * y.d);
+const qeq = (x, y) => x.n * y.d === y.n * x.d;
+const isOne = e => e.n === 1 && e.d === 1;
+
+const sfrac = (n, d) => '<span class="sf"><span>' + n + '</span><span>' + d + '</span></span>';
+const rf = (n, d) => d === 1 ? minus(n) : (n < 0 ? '−' : '') + sfrac(Math.abs(n), d);   // nem egyszerűsített tört kiírása
+const rpar = (n, d) => n < 0 ? '(' + rf(n, d) + ')' : rf(n, d);
+const fe = e => rf(e.n, e.d);                                                        // kitevő kiírása
+const par = e => rpar(e.n, e.d);
+const qtext = e => e.d === 1 ? minus(e.n) : minus(e.n) + '/' + e.d;                  // beviteli mezőbe
+
 const bs = b => typeof b === 'number' ? String(b) : '<i>' + b + '</i>';
-const pw = (b, e) => e === 1 ? bs(b) : bs(b) + '<sup>' + minus(e) + '</sup>';
-const sup = (b, e) => bs(b) + '<sup>' + e + '</sup>';
+const pw = (b, e) => isOne(e) ? bs(b) : bs(b) + '<sup>' + fe(e) + '</sup>';
 const frac = (n, d) => '<span class="frac"><span>' + n + '</span><span>' + d + '</span></span>';
+// gyökjel: rajzolt vonal, hogy minden betűtípusnál a gyök alatti kifejezéshez igazodjon
+const RSV = '<svg class="rsv" viewBox="0 0 12 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0.5 14.5 L3.5 12.5 L7 23 L12 0.6"/></svg>';
+const rootH = (n, inner, cls = '') => '<span class="root' + (n === 2 ? '' : ' has-i') + cls + '">' + (n === 2 ? '' : '<span class="ri">' + n + '</span>') +
+  RSV + '<span class="rad">' + inner + '</span></span>';
 const LETTERS = ['a', 'b', 'c', 'd', 'x', 'y', 'z', 't', 'u', 'v'];
 const NUMS = [2, 3, 5, 7, 10];
 
@@ -223,69 +267,126 @@ function pickTwo() {
   if (Math.random() < 0.75) { const a = pick(LETTERS); let b = a; while (b === a) b = pick(LETTERS); return [a, b]; }
   const a = pick(NUMS); let b = a; while (b === a) b = pick(NUMS); return [a, b];
 }
-const slot = a => ({ a, sup: true });
+const slot = (a, label) => ({ a, sup: true, label });
+const I = n => Q(n, 1);
 
-function genMul(L) {
+/* Törtkitevő választása: nevező a dens listából, számláló nem többszöröse a nevezőnek */
+function fE(dens, maxN, neg) {
+  const d = pick(dens); let n;
+  do { n = neg ? rnz(-maxN, maxN) : r(1, maxN); } while (n % d === 0);
+  return Q(n, d);
+}
+function ratE(L) {
+  if (L === 1) return fE([2, 3, 4], 5, false);
+  if (L === 2) return Math.random() < 0.25 ? I(rnz(-4, 6)) : fE([2, 3, 4, 6], 7, true);
+  return Math.random() < 0.2 ? I(rnz(-5, 6)) : fE([2, 3, 4, 5, 6, 8], 9, true);
+}
+
+/* A kitevő kiszámításának lépései (racionális módban a levezetés második sora) */
+function sumCalc(es, ops) {
+  let res = es[0];
+  for (let i = 1; i < es.length; i++) res = ops[i] === '+' ? qadd(res, es[i]) : qsub(res, es[i]);
+  const L = es.reduce((a, e) => lcm(a, e.d), 1);
+  const join = f => es.map((e, i) => (i ? ' ' + ops[i] + ' ' : '') + f(e)).join('');
+  let line = join(par);
+  if (L > 1) {
+    if (es.some(e => e.d !== L)) line += ' = ' + join(e => rpar(e.n * L / e.d, L));
+    const num = es.reduce((s, e, i) => s + (i && ops[i] === '−' ? -1 : 1) * e.n * L / e.d, 0);
+    line += ' = ' + rf(num, L);
+    if (num % L === 0 || gcd(num, L) > 1) line += ' = ' + fe(res);
+  } else line += ' = ' + fe(res);
+  return { res, line };
+}
+function mulCalc(es) {
+  const res = es.reduce(qmul, I(1));
+  let line = es.map(par).join(' · ');
+  if (es.some(e => e.d > 1)) {
+    const pn = es.reduce((p, e) => p * e.n, 1), pd = es.reduce((p, e) => p * e.d, 1);
+    line += ' = ' + rf(pn, pd);
+    if (pd !== res.d || pn !== res.n) line += ' = ' + fe(res);
+  } else line += ' = ' + fe(res);
+  return { res, line };
+}
+const calcLines = list => list.map(([label, line]) => '<br><span class="calc">' + label + ': ' + line + '</span>').join('');
+
+function genMul(L, R) {
   const b = pickBase();
   let ex;
-  if (L === 1) ex = [r(1, 9), r(1, 9)];
-  else if (L === 2) ex = [rnz(-7, 9), rnz(-7, 9)];
-  else ex = [rnz(-6, 9), rnz(-6, 9), rnz(-6, 9)];
-  const sum = ex.reduce((s, x) => s + x, 0);
+  if (!R) {
+    if (L === 1) ex = [r(1, 9), r(1, 9)];
+    else if (L === 2) ex = [rnz(-7, 9), rnz(-7, 9)];
+    else ex = [rnz(-6, 9), rnz(-6, 9), rnz(-6, 9)];
+    ex = ex.map(I);
+  } else if (L === 1) {
+    // azonos nevező; egész eredmény csak néha legyen
+    do { const d = pick([2, 3, 4]); ex = [fE([d], 5, false), fE([d], 5, false)]; } while (qadd(ex[0], ex[1]).d === 1 && Math.random() < 0.75);
+  }
+  else if (L === 2) ex = [ratE(2), fE([2, 3, 4, 5, 6], 7, true)];
+  else ex = [ratE(3), ratE(3), fE([2, 3, 4, 6], 7, true)];
+  const c = sumCalc(ex, ex.map(() => '+'));
   const lhs = ex.map(e => pw(b, e)).join(' · ');
   return {
     kind: 'mul', ask: 'Írd be a hiányzó kitevőt.',
-    parts: [lhs + ' = ' + bs(b), slot(sum)],
-    steps: lhs + ' = ' + bs(b) + '<sup>' + ex.map(par).join(' + ') + '</sup> = ' + pw(b, sum),
-    key: lhs, meta: { kind: 'mul', ex }
+    parts: [lhs + ' = ' + bs(b), slot(c.res)],
+    steps: R ? lhs + ' = ' + pw(b, c.res) + calcLines([['Kitevő', c.line]])
+             : lhs + ' = ' + bs(b) + '<sup>' + ex.map(par).join(' + ') + '</sup> = ' + pw(b, c.res),
+    key: lhs, meta: { kind: 'mul', ex, ans: c.res }
   };
 }
 
-function genDiv(L) {
+function genDiv(L, R) {
   const b = pickBase();
-  let lhs, ans, exp;
-  if (L === 1) {
-    const m = r(2, 12), n = r(1, m - 1);
-    lhs = pw(b, m) + ' : ' + pw(b, n); ans = m - n;
-    exp = bs(b) + '<sup>' + m + ' − ' + n + '</sup>';
-    return mk([m, n]);
-  }
-  if (L === 2) {
-    const m = rnz(-6, 10), n = rnz(-6, 10);
-    lhs = pw(b, m) + ' : ' + pw(b, n); ans = m - n;
-    exp = bs(b) + '<sup>' + par(m) + ' − ' + par(n) + '</sup>';
-    return mk([m, n]);
-  }
-  const m = rnz(-6, 9), n = rnz(-6, 9), k = rnz(-6, 9);
-  lhs = pw(b, m) + ' · ' + pw(b, n) + ' : ' + pw(b, k); ans = m + n - k;
-  exp = bs(b) + '<sup>' + par(m) + ' + ' + par(n) + ' − ' + par(k) + '</sup>';
-  return mk([m, n, k]);
-  function mk(ex) {
-    return {
-      kind: 'div', ask: 'Írd be a hiányzó kitevőt.',
-      parts: [lhs + ' = ' + bs(b), slot(ans)],
-      steps: lhs + ' = ' + exp + ' = ' + pw(b, ans),
-      key: lhs, meta: { kind: 'div', ex }
-    };
-  }
+  let ex;
+  if (!R) {
+    if (L === 1) { const m = r(2, 12); ex = [m, r(1, m - 1)]; }
+    else if (L === 2) ex = [rnz(-6, 10), rnz(-6, 10)];
+    else ex = [rnz(-6, 9), rnz(-6, 9), rnz(-6, 9)];
+    ex = ex.map(I);
+  } else if (L === 1) {
+    const d = pick([2, 3, 4]); let m, n;
+    do { m = fE([d], 7, false); n = fE([d], 7, false); } while (qeq(m, n) || (qsub(m, n).d === 1 && Math.random() < 0.75));
+    ex = m.n * n.d > n.n * m.d ? [m, n] : [n, m];
+  } else if (L === 2) ex = [ratE(2), fE([2, 3, 4, 5, 6], 7, true)];
+  else ex = [ratE(3), ratE(3), fE([2, 3, 4, 6], 7, true)];
+  const three = ex.length === 3;
+  const ops = three ? ['', '+', '−'] : ['', '−'];
+  const c = sumCalc(ex, ops);
+  const lhs = three ? pw(b, ex[0]) + ' · ' + pw(b, ex[1]) + ' : ' + pw(b, ex[2]) : pw(b, ex[0]) + ' : ' + pw(b, ex[1]);
+  const inSup = ex.map((e, i) => (i ? ' ' + ops[i] + ' ' : '') + par(e)).join('');
+  return {
+    kind: 'div', ask: 'Írd be a hiányzó kitevőt.',
+    parts: [lhs + ' = ' + bs(b), slot(c.res)],
+    steps: R ? lhs + ' = ' + pw(b, c.res) + calcLines([['Kitevő', c.line]])
+             : lhs + ' = ' + bs(b) + '<sup>' + inSup + '</sup> = ' + pw(b, c.res),
+    key: lhs, meta: { kind: 'div', ex, ans: c.res }
+  };
 }
 
-function genProdQuot(L, isQuot) {
+function genProdQuot(L, isQuot, R) {
   const [b1, b2] = pickTwo();
   let p, q, n;
-  if (L === 1) { p = 1; q = 1; n = r(2, 6); }
-  else if (L === 2) { p = r(1, 5); q = r(1, 5); n = r(2, 4); }
-  else { p = rnz(-4, 5); q = rnz(-4, 5); n = pick([-3, -2, 2, 3, 4]); }
+  if (!R) {
+    if (L === 1) { p = 1; q = 1; n = r(2, 6); }
+    else if (L === 2) { p = r(1, 5); q = r(1, 5); n = r(2, 4); }
+    else { p = rnz(-4, 5); q = rnz(-4, 5); n = pick([-3, -2, 2, 3, 4]); }
+    p = I(p); q = I(q); n = I(n);
+  } else if (L === 1) { p = I(1); q = I(1); n = fE([2, 3, 4], 3, false); }
+  else if (L === 2) { p = I(r(2, 6)); q = I(r(2, 6)); n = fE([2, 3, 4], 3, false); }
+  else { p = ratE(3); q = ratE(3); n = fE([2, 3, 4, 5], 5, true); }
   const A = pw(b1, p), B = pw(b2, q);
-  const nn = '<sup>' + minus(n) + '</sup>';
-  const pn = p * n, qn = q * n;
-  let parts, steps;
-  if (!isQuot) {
-    parts = ['(' + A + ' · ' + B + ')' + nn + ' = ' + bs(b1), slot(pn), ' · ' + bs(b2), slot(qn)];
-    steps = '(' + A + ' · ' + B + ')' + nn + ' = ' + bs(b1) + '<sup>' + par(p) + ' · ' + par(n) + '</sup> · ' + bs(b2) + '<sup>' + par(q) + ' · ' + par(n) + '</sup> = ' + pw(b1, pn) + ' · ' + pw(b2, qn);
-  } else {
-    parts = ['(' + frac(A, B) + ')' + nn + ' = ', { frac: [[bs(b1), slot(pn)], [bs(b2), slot(qn)]] }];
-    steps = '(' + frac(A, B) + ')' + nn + ' = ' + frac(bs(b1) + '<sup>' + par(p) + ' · ' + par(n) + '</sup>', bs(b2) + '<sup>' + par(q) + ' · ' + par(n) + '</sup>') + ' = ' + frac(pw(b1, pn), pw(b2, qn));
+  const nn = '<sup>' + fe(n) + '</sup>';
+  const cp = mulCalc([p, n]), cq = mulCalc([q, n]);
+  const pn = cp.res, qn = cq.res;
+  const lhs = isQuot ? '(' + frac(A, B) + ')' + nn : '(' + A + ' · ' + B + ')' + nn;
+  const rhs = isQuot ? frac(pw(b1, pn), pw(b2, qn)) : pw(b1, pn) + ' · ' + pw(b2, qn);
+  const parts = isQuot
+    ? [lhs + ' = ', { frac: [[bs(b1), slot(pn)], [bs(b2), slot(qn)]] }]
+    : [lhs + ' = ' + bs(b1), slot(pn), ' · ' + bs(b2), slot(qn)];
+  let steps;
+  if (R) steps = lhs + ' = ' + rhs + calcLines([[bs(b1) + ' kitevője', cp.line], [bs(b2) + ' kitevője', cq.line]]);
+  else {
+    const e1 = bs(b1) + '<sup>' + par(p) + ' · ' + par(n) + '</sup>', e2 = bs(b2) + '<sup>' + par(q) + ' · ' + par(n) + '</sup>';
+    steps = lhs + ' = ' + (isQuot ? frac(e1, e2) : e1 + ' · ' + e2) + ' = ' + rhs;
   }
   return {
     kind: isQuot ? 'quot' : 'prod',
@@ -295,59 +396,156 @@ function genProdQuot(L, isQuot) {
   };
 }
 
-function genPowPow(L) {
+function genPowPow(L, R) {
   const b = pickBase();
-  let lhs, ans, exp, ex;
-  if (L === 1) {
-    const m = r(2, 6), n = r(2, 5);
-    lhs = '(' + pw(b, m) + ')<sup>' + n + '</sup>'; ans = m * n;
-    exp = bs(b) + '<sup>' + m + ' · ' + n + '</sup>'; ex = [m, n];
-  } else if (L === 2) {
-    const m = rnz(-5, 6), n = pick([-3, -2, 2, 3, 4, 5]);
-    lhs = '(' + pw(b, m) + ')<sup>' + minus(n) + '</sup>'; ans = m * n;
-    exp = bs(b) + '<sup>' + par(m) + ' · ' + par(n) + '</sup>'; ex = [m, n];
-  } else if (Math.random() < 0.5) {
-    const m = rnz(-3, 4), n = pick([-2, 2, 3]), k = pick([2, 3, -2]);
-    lhs = '((' + pw(b, m) + ')<sup>' + minus(n) + '</sup>)<sup>' + minus(k) + '</sup>'; ans = m * n * k;
-    exp = bs(b) + '<sup>' + par(m) + ' · ' + par(n) + ' · ' + par(k) + '</sup>'; ex = [m, n, k, 'nest'];
+  let m, n, k, variant = 'simple';
+  if (!R) {
+    if (L === 1) { m = I(r(2, 6)); n = I(r(2, 5)); }
+    else if (L === 2) { m = I(rnz(-5, 6)); n = I(pick([-3, -2, 2, 3, 4, 5])); }
+    else if (Math.random() < 0.5) { variant = 'nest'; m = I(rnz(-3, 4)); n = I(pick([-2, 2, 3])); k = I(pick([2, 3, -2])); }
+    else { variant = 'mix'; m = I(rnz(-3, 4)); n = I(pick([-2, 2, 3])); k = I(rnz(-8, 8)); }
+  } else if (L === 1) {
+    if (Math.random() < 0.5) { const d = pick([2, 3, 4]); m = I(d * r(1, 3)); n = Q(1, d); }
+    else { m = fE([2, 3], 4, false); n = I(r(2, 4)); }
+  } else if (L === 2) { m = ratE(2); n = fE([2, 3, 4, 5], 5, true); }
+  else if (Math.random() < 0.5) { variant = 'nest'; m = ratE(3); n = fE([2, 3, 4], 4, true); k = I(pick([2, 3, -2, 4])); }
+  else { variant = 'mix'; m = ratE(3); n = fE([2, 3, 4], 4, true); k = fE([2, 3, 4, 6], 7, true); }
+
+  let lhs, ans, inSup, lines;
+  if (variant === 'simple') {
+    const c = mulCalc([m, n]); ans = c.res;
+    lhs = '(' + pw(b, m) + ')<sup>' + fe(n) + '</sup>';
+    inSup = par(m) + ' · ' + par(n); lines = [['Kitevő', c.line]];
+  } else if (variant === 'nest') {
+    const c = mulCalc([m, n, k]); ans = c.res;
+    lhs = '((' + pw(b, m) + ')<sup>' + fe(n) + '</sup>)<sup>' + fe(k) + '</sup>';
+    inSup = par(m) + ' · ' + par(n) + ' · ' + par(k); lines = [['Kitevő', c.line]];
   } else {
-    const m = rnz(-3, 4), n = pick([-2, 2, 3]), k = rnz(-8, 8);
-    lhs = '(' + pw(b, m) + ')<sup>' + minus(n) + '</sup> · ' + pw(b, k); ans = m * n + k;
-    exp = bs(b) + '<sup>' + par(m) + ' · ' + par(n) + ' + ' + par(k) + '</sup>'; ex = [m, n, k, 'mix'];
+    const c1 = mulCalc([m, n]); const c2 = sumCalc([c1.res, k], ['', '+']); ans = c2.res;
+    lhs = '(' + pw(b, m) + ')<sup>' + fe(n) + '</sup> · ' + pw(b, k);
+    inSup = par(m) + ' · ' + par(n) + ' + ' + par(k);
+    lines = [['Első tényező kitevője', c1.line], ['Kitevő', c2.line]];
   }
   return {
     kind: 'pow', ask: 'Írd be a hiányzó kitevőt.',
     parts: [lhs + ' = ' + bs(b), slot(ans)],
-    steps: lhs + ' = ' + exp + ' = ' + pw(b, ans),
-    key: lhs, meta: { kind: 'pow', ex }
+    steps: R ? lhs + ' = ' + pw(b, ans) + calcLines(lines)
+             : lhs + ' = ' + bs(b) + '<sup>' + inSup + '</sup> = ' + pw(b, ans),
+    key: lhs, meta: { kind: 'pow', m, n, k, variant, ans }
+  };
+}
+
+/* Törtkitevő és gyök: a^(m/n) = n-edik gyök(a^m) */
+function coprimePair(ns, maxM) {
+  const n = pick(ns); let m;
+  do { m = r(1, maxM); } while (gcd(m, n) !== 1);
+  return [m, n];
+}
+function genRoot(L) {
+  const b = pickBase();
+  const type = L === 1 ? pick(['toExp', 'toRoot']) : L === 2 ? pick(['toExp', 'toRoot', 'toExp']) : pick(['neg', 'prod', 'quot', 'toRoot']);
+  const [m, n] = L === 1 ? coprimePair([2, 3], 4) : coprimePair([2, 3, 4, 5, 6], 7);
+  const e = Q(m, n);
+  const rootOf = (nn, mm) => rootH(nn, pw(b, I(mm)));
+
+  if (type === 'toExp') {
+    const lhs = rootOf(n, m);
+    return {
+      kind: 'root', ask: 'Írd fel törtkitevős hatványként: írd be a kitevőt.',
+      parts: [lhs + ' = ' + bs(b), slot(e)],
+      steps: lhs + ' = ' + pw(b, e) + calcLines([['Kitevő', 'a gyök alatti kitevő a számláló (' + m + '), a gyökkitevő a nevező (' + n + ')']]),
+      key: lhs, meta: { kind: 'root', type, e }
+    };
+  }
+  if (type === 'toRoot') {
+    const lhs = pw(b, e);
+    const idx = { a: I(n), label: 'Gyökkitevő' }, ex = slot(I(m), 'Kitevő a gyök alatt');
+    return {
+      kind: 'root', ask: 'Írd fel gyökös alakban: írd be a gyökkitevőt és a gyök alatti kitevőt.',
+      parts: [lhs + ' = ', { root: { idx, rad: [bs(b), ex] } }],
+      steps: lhs + ' = ' + rootOf(n, m) + calcLines([['Szabály', 'a nevező (' + n + ') lesz a gyökkitevő, a számláló (' + m + ') a gyök alatti kitevő']]),
+      key: lhs, meta: { kind: 'root', type, e },
+      // egyenértékű alak is jó, pl. a^(1/2) = negyedik gyök(a^2)
+      check: v => {
+        const ok = Number.isInteger(v[0].n) && v[0].d === 1 && v[0].n >= 2 && v[1].d === 1 && qeq(Q(v[1].n, v[0].n), e);
+        return ok ? [true, true] : [qeq(v[0], I(n)), qeq(v[1], I(m))];
+      }
+    };
+  }
+  if (type === 'neg') {
+    const lhs = frac('1', rootOf(n, m));
+    const ans = Q(-m, n);
+    return {
+      kind: 'root', ask: 'Írd fel egyetlen hatványként: írd be a kitevőt.',
+      parts: [lhs + ' = ' + bs(b), slot(ans)],
+      steps: lhs + ' = ' + frac('1', pw(b, e)) + ' = ' + pw(b, ans) + calcLines([['Szabály', 'a reciprok kitevője az ellentett: ' + frac('1', 'a<sup>k</sup>') + ' = a<sup>−k</sup>']]),
+      key: lhs, meta: { kind: 'root', type, e: ans }
+    };
+  }
+  // két gyök szorzata vagy hányadosa
+  const [m2, n2] = coprimePair([2, 3, 4], 5);
+  const e2 = Q(m2, n2);
+  const isQ = type === 'quot';
+  const c = sumCalc([e, e2], ['', isQ ? '−' : '+']);
+  const lhs = rootOf(n, m) + (isQ ? ' : ' : ' · ') + rootOf(n2, m2);
+  return {
+    kind: 'root', ask: 'Írd fel egyetlen hatványként: írd be a kitevőt.',
+    parts: [lhs + ' = ' + bs(b), slot(c.res)],
+    steps: lhs + ' = ' + pw(b, e) + (isQ ? ' : ' : ' · ') + pw(b, e2) + ' = ' + pw(b, c.res) + calcLines([['Kitevő', c.line]]),
+    key: lhs, meta: { kind: 'root', type, e: c.res }
   };
 }
 
 const TOPICS = [
   { id: 'mul', name: 'Szorzás', kind: 'Azonos alapú hatványok szorzása', formula: 'a<sup>m</sup> · a<sup>n</sup> = a<sup>m+n</sup>',
-    text: 'Azonos alapú hatványokat úgy szorzunk, hogy az alapot megtartjuk, a kitevőket pedig összeadjuk.', gen: genMul },
+    text: 'Azonos alapú hatványokat úgy szorzunk, hogy az alapot megtartjuk, a kitevőket pedig összeadjuk.',
+    rtext: 'Törtkitevőket közös nevezőre hozva adunk össze (a > 0).', gen: genMul },
   { id: 'div', name: 'Osztás', kind: 'Azonos alapú hatványok osztása', formula: 'a<sup>m</sup> : a<sup>n</sup> = a<sup>m−n</sup>',
-    text: 'Azonos alapú hatványokat úgy osztunk, hogy az alapot megtartjuk, a kitevőket kivonjuk egymásból (a ≠ 0).', gen: genDiv },
+    text: 'Azonos alapú hatványokat úgy osztunk, hogy az alapot megtartjuk, a kitevőket kivonjuk egymásból (a ≠ 0).',
+    rtext: 'Törtkitevőknél közös nevezőre hozunk, úgy vonunk ki (a > 0).', gen: genDiv },
   { id: 'prod', name: 'Szorzat hatványa', kind: 'Szorzat hatványozása', formula: '(a · b)<sup>n</sup> = a<sup>n</sup> · b<sup>n</sup>',
-    text: 'Szorzatot úgy hatványozunk, hogy minden tényezőt külön a hatványra emelünk.', gen: L => genProdQuot(L, false) },
+    text: 'Szorzatot úgy hatványozunk, hogy minden tényezőt külön a hatványra emelünk.',
+    rtext: 'Törtkitevőnél a kitevőket összeszorozzuk: számlálót a számlálóval, nevezőt a nevezővel, majd egyszerűsítünk (a, b > 0).',
+    gen: (L, R) => genProdQuot(L, false, R) },
   { id: 'quot', name: 'Hányados hatványa', kind: 'Hányados hatványozása', formula: '(a / b)<sup>n</sup> = a<sup>n</sup> / b<sup>n</sup>',
-    text: 'Törtet úgy hatványozunk, hogy a számlálót és a nevezőt is külön a hatványra emeljük (b ≠ 0).', gen: L => genProdQuot(L, true) },
+    text: 'Törtet úgy hatványozunk, hogy a számlálót és a nevezőt is külön a hatványra emeljük (b ≠ 0).',
+    rtext: 'Törtkitevőnél a kitevőket összeszorozzuk, majd egyszerűsítünk (a, b > 0).',
+    gen: (L, R) => genProdQuot(L, true, R) },
   { id: 'pow', name: 'Hatvány hatványa', kind: 'Hatvány hatványozása', formula: '(a<sup>m</sup>)<sup>n</sup> = a<sup>m·n</sup>',
-    text: 'Hatványt úgy hatványozunk, hogy az alapot megtartjuk, a kitevőket összeszorozzuk.', gen: genPowPow },
-  { id: 'mixed', name: 'Vegyes', kind: 'Vegyes feladat', formula: 'mind az öt azonosság',
+    text: 'Hatványt úgy hatványozunk, hogy az alapot megtartjuk, a kitevőket összeszorozzuk.',
+    rtext: 'Törtek szorzása: számláló · számláló, nevező · nevező, majd egyszerűsítünk (a > 0).', gen: genPowPow },
+  { id: 'root', name: 'Gyökös alak', kind: 'Törtkitevő és gyök', formula: 'a<sup>' + sfrac('m', 'n') + '</sup> = ' + rootH('n', 'a<sup>m</sup>'),
+    text: 'A törtkitevő nevezője a gyökkitevő, a számlálója a gyök alatti kitevő (a > 0, n ≥ 2). Négyzetgyöknél a 2-es gyökkitevőt nem írjuk ki.',
+    gen: genRoot, ratOnly: true },
+  { id: 'mixed', name: 'Vegyes', kind: 'Vegyes feladat', formula: 'mind az öt azonosság', formulaR: 'mind a hat tétel',
     text: 'Előbb döntsd el, melyik azonosságot kell használni.', gen: null }
 ];
 const LEVELS = [{ id: 1, name: 'Könnyű' }, { id: 2, name: 'Közepes' }, { id: 3, name: 'Nehéz' }];
+const MODES = [{ id: 'int', name: 'Egész' }, { id: 'rat', name: 'Racionális' }];
 
-function makeQuestion(topicId, level, prevKey) {
+function slotAnswers(parts, out = []) {
+  for (const p of parts) {
+    if (typeof p === 'string') continue;
+    if (p.frac) { slotAnswers(p.frac[0], out); slotAnswers(p.frac[1], out); }
+    else if (p.root) { slotAnswers([p.root.idx], out); slotAnswers(p.root.rad, out); }
+    else out.push(p.a);
+  }
+  return out;
+}
+// a megoldásban szereplő tört nevezője és számlálója szintenként legfeljebb ekkora lehet
+const MAX_D = { 1: 6, 2: 12, 3: 24 }, MAX_N = { 1: 20, 2: 40, 3: 60 };
+const tooBig = (q, L) => q.rat && slotAnswers(q.parts).some(a => a.d > MAX_D[L] || Math.abs(a.n) > MAX_N[L]);
+
+function makeQuestion(topicId, level, prevKey, rational) {
   const t = TOPICS.find(x => x.id === topicId);
   let q, guard = 0;
   do {
-    const src = t.gen ? t : pick(TOPICS.filter(x => x.gen));
-    q = src.gen(level);
-    q.topic = src.id;
+    const src = t.gen ? t : pick(TOPICS.filter(x => x.gen && (rational || !x.ratOnly)));
+    const R = !!(rational || src.ratOnly);
+    q = src.gen(level, R);
+    q.topic = src.id; q.rat = R;
     guard++;
-  } while (q.key === prevKey && guard < 20);
+  } while ((q.key === prevKey || tooBig(q, level)) && guard < 200);
   return q;
 }
 // ENGINE END
@@ -355,7 +553,7 @@ function makeQuestion(topicId, level, prevKey) {
 /* ===== Felület ===== */
 const KEY = 'hatvanygyakorlo.v1';
 const $ = id => document.getElementById(id);
-let state = { topic: 'mul', level: 1, streak: 0, stats: {} };
+let state = { topic: 'mul', level: 1, mode: 'int', streak: 0, stats: {} };
 let cur = null, answers = [], attempts = 0, finished = false, hintShown = false, prevKey = '';
 
 function load() {
@@ -364,6 +562,7 @@ function load() {
     if (s && typeof s === 'object') {
       state.topic = TOPICS.some(t => t.id === s.topic) ? s.topic : 'mul';
       state.level = [1, 2, 3].includes(s.level) ? s.level : 1;
+      state.mode = s.mode === 'rat' ? 'rat' : 'int';
       state.streak = Number.isFinite(s.streak) ? s.streak : 0;
       state.stats = s.stats && typeof s.stats === 'object' ? s.stats : {};
     }
@@ -371,13 +570,17 @@ function load() {
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* nem baj */ } }
 const stat = id => state.stats[id] || { ok: 0, done: 0 };
+const isRat = () => state.mode === 'rat' || state.topic === 'root';
+// racionális módban külön számoljuk az eredményeket
+const statId = id => id + (state.mode === 'rat' && id !== 'root' ? '.rac' : '');
 
 function renderParts(parts) {
   return parts.map(p => {
     if (typeof p === 'string') return p;
     if (p.frac) return '<span class="frac"><span>' + renderParts(p.frac[0]) + '</span><span>' + renderParts(p.frac[1]) + '</span></span>';
+    if (p.root) return '<span class="root has-i has-slot"><span class="ri">' + renderParts([p.root.idx]) + '</span>' + RSV + '<span class="rad">' + renderParts(p.root.rad) + '</span></span>';
     const i = answers.length; answers.push(p.a);
-    const inp = '<input class="slot" id="s' + i + '" data-i="' + i + '" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hiányzó kitevő">';
+    const inp = '<input class="slot" id="s' + i + '" data-i="' + i + '" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="' + (p.label || 'Hiányzó kitevő') + '">';
     return p.sup ? '<sup class="sl">' + inp + '</sup>' : inp;
   }).join('');
 }
@@ -385,10 +588,11 @@ const slots = () => Array.from(document.querySelectorAll('.slot'));
 
 function renderTopics() {
   $('topics').innerHTML = TOPICS.map(t => {
-    const s = stat(t.id);
+    const s = stat(statId(t.id));
+    const f = t.formulaR && state.mode === 'rat' ? t.formulaR : t.formula;
     return '<button type="button" class="topic" data-id="' + t.id + '" aria-pressed="' + (t.id === state.topic) + '">' +
       '<span class="nm">' + t.name + '</span><span class="sc">' + s.ok + ' / ' + s.done + '</span>' +
-      '<span class="fm">' + t.formula + '</span></button>';
+      '<span class="fm">' + f + '</span></button>';
   }).join('');
 }
 function renderLevels() {
@@ -400,6 +604,17 @@ function renderLevels() {
     b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(l.id === state.level));
     box.appendChild(b);
   });
+}
+function renderModes() {
+  const box = $('modes');
+  box.querySelectorAll('.lv').forEach(n => n.remove());
+  MODES.forEach(m => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'lv'; b.dataset.id = m.id; b.textContent = m.name;
+    b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(m.id === state.mode));
+    box.appendChild(b);
+  });
+  box.hidden = state.topic === 'root';   // a gyökös alak mindig racionális
 }
 function renderTally() {
   let ok = 0, done = 0;
@@ -413,17 +628,18 @@ function renderRule() {
   $('rule').classList.toggle('locked', locked);
   $('ruleTitle').textContent = locked ? 'Melyik azonosság kell ide?' : t.kind;
   $('ruleBig').innerHTML = locked ? t.formula : t.formula;
-  $('ruleText').textContent = locked ? 'Gondold végig, aztán kérj segítséget, ha elakadsz.' : t.text;
+  $('ruleText').textContent = locked ? 'Gondold végig, aztán kérj segítséget, ha elakadsz.' : t.text + (cur.rat && t.rtext ? ' ' + t.rtext : '');
 }
 
 function newQuestion() {
-  cur = makeQuestion(state.topic, state.level, prevKey);
+  cur = makeQuestion(state.topic, state.level, prevKey, isRat());
   prevKey = cur.key;
   answers = []; attempts = 0; finished = false; hintShown = false;
   const t = TOPICS.find(x => x.id === (state.topic === 'mixed' ? 'mixed' : cur.topic));
   $('qKind').textContent = state.topic === 'mixed' ? 'Vegyes feladat' : t.kind;
   $('qAsk').textContent = cur.ask;
   $('q').innerHTML = renderParts(cur.parts);
+  $('q').classList.toggle('wide', !!cur.rat);
   $('fb').className = 'fb'; $('fb').textContent = '';
   $('sol').hidden = true;
   $('bCheck').hidden = false; $('bHint').hidden = false; $('bReveal').hidden = true; $('bNext').hidden = true;
@@ -431,14 +647,21 @@ function newQuestion() {
   const first = slots()[0]; if (first) first.focus();
 }
 
+// egész szám vagy tört: 5, -3, 2/3, -7/4
 function parse(s) {
-  s = String(s).trim().replace(/[−–—]/g, '-').replace(/\s+/g, '');
-  return /^-?\d+$/.test(s) ? parseInt(s, 10) : null;
+  s = String(s).trim().replace(/[−–—]/g, '-').replace(/[÷:]/g, '/').replace(/\s+/g, '');
+  const m = /^(-?\d+)(?:\/(-?\d+))?$/.exec(s);
+  if (!m) return null;
+  const n = parseInt(m[1], 10), d = m[2] === undefined ? 1 : parseInt(m[2], 10);
+  if (d === 0) return null;
+  const q = Q(n, d);
+  q.reducible = Math.abs(d) !== q.d;
+  return q;
 }
 function finish(firstTry, credit) {
   finished = true;
-  const s = stat(state.topic === 'mixed' ? 'mixed' : state.topic);
-  const id = state.topic;
+  const id = statId(state.topic);
+  const s = stat(id);
   const cs = state.stats[id] = { ok: s.ok, done: s.done + 1 };
   if (credit) cs.ok += 1;
   state.streak = firstTry ? state.streak + 1 : 0;
@@ -456,18 +679,20 @@ function check() {
     setFb('info', 'Tölts ki minden hiányzó kitevőt.'); return;
   }
   if (vals.some(v => v === null)) {
-    setFb('info', 'A kitevő egész szám legyen, például 5 vagy −3.'); return;
+    setFb('info', cur.rat ? 'Egész számot vagy törtet írj, például 3, −2 vagy 2/3.' : 'A kitevő egész szám legyen, például 5 vagy −3.'); return;
   }
+  const goods = cur.check ? cur.check(vals) : vals.map((v, i) => qeq(v, answers[i]));
   let all = true;
   ss.forEach((s, i) => {
-    const good = vals[i] === answers[i];
+    const good = goods[i];
     s.classList.toggle('ok', good); s.classList.toggle('bad', !good);
     if (!good) all = false;
   });
   attempts++;
   if (all) {
     ss.forEach(s => s.readOnly = true);
-    setFb('ok', attempts === 1 ? 'Helyes, elsőre!' : 'Helyes.');
+    const simp = !cur.check && vals.some(v => v.reducible) ? ' Egyszerűsített alakban: ' + vals.filter(v => v.reducible).map(qtext).join(', ') + '.' : '';
+    setFb('ok', (attempts === 1 ? 'Helyes, elsőre!' : 'Helyes.') + simp);
     finish(attempts === 1, attempts === 1);
   } else {
     hintShown = true; renderRule();
@@ -478,7 +703,7 @@ function check() {
   }
 }
 function reveal() {
-  slots().forEach((s, i) => { s.value = minus(answers[i]); s.readOnly = true; s.className = 'slot shown'; });
+  slots().forEach((s, i) => { s.value = qtext(answers[i]); s.readOnly = true; s.className = 'slot shown'; });
   setFb('info', 'A megoldás látható. Ez a feladat nem számít elsőre jónak.');
   finish(false, false);
 }
@@ -487,7 +712,11 @@ function setFb(cls, msg) { $('fb').className = 'fb ' + cls; $('fb').textContent 
 /* Események */
 $('topics').addEventListener('click', e => {
   const b = e.target.closest('.topic'); if (!b) return;
-  state.topic = b.dataset.id; save(); renderTopics(); newQuestion();
+  state.topic = b.dataset.id; save(); renderTopics(); renderModes(); newQuestion();
+});
+$('modes').addEventListener('click', e => {
+  const b = e.target.closest('.lv'); if (!b) return;
+  state.mode = b.dataset.id; save(); renderModes(); renderTopics(); newQuestion();
 });
 $('levels').addEventListener('click', e => {
   const b = e.target.closest('.lv'); if (!b) return;
@@ -513,7 +742,7 @@ $('bReset').addEventListener('click', () => {
   state.stats = {}; state.streak = 0; save(); renderTopics(); renderTally();
 });
 
-load(); renderTopics(); renderLevels(); renderTally(); newQuestion();
+load(); renderTopics(); renderModes(); renderLevels(); renderTally(); newQuestion();
 </script>
 </body>
 </html>
