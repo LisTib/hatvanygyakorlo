@@ -442,9 +442,14 @@ function coprimePair(ns, maxM) {
   do { m = r(1, maxM); } while (gcd(m, n) !== 1);
   return [m, n];
 }
+// a két irány (gyökből hatvány, hatványból gyök) fele-fele arányban, legfeljebb kétszer egymás után ugyanaz
+let rootDirs = [];
 function genRoot(L) {
   const b = pickBase();
-  const type = L === 1 ? pick(['toExp', 'toRoot']) : L === 2 ? pick(['toExp', 'toRoot', 'toExp']) : pick(['neg', 'prod', 'quot', 'toRoot']);
+  let toRoot = Math.random() < 0.5;
+  if (rootDirs.length >= 2 && rootDirs[0] === rootDirs[1]) toRoot = !rootDirs[0];
+  rootDirs = [toRoot, rootDirs[0]];
+  const type = toRoot ? 'toRoot' : L === 3 ? pick(['neg', 'prod', 'quot', 'toExp']) : 'toExp';
   const [m, n] = L === 1 ? coprimePair([2, 3], 4) : coprimePair([2, 3, 4, 5, 6], 7);
   const e = Q(m, n);
   const rootOf = (nn, mm) => rootH(nn, pw(b, I(mm)));
