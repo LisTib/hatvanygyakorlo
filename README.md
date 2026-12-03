@@ -7,7 +7,8 @@ Online gyakorlóoldal a hatványozás azonosságaihoz, véletlenszerűen generá
 - hatvány hatványa
 - kitevő típusa választható: egész vagy racionális (törtkitevő, pl. 2/3)
 - gyökös alak: törtkitevős hatvány átírása gyökös alakba és vissza
-- vegyes mód, három nehézségi szinttel
+- prímtényezős alak: összetett alapú hatványok (pl. 12³ · 18² : 6⁴), amelyeket az alapok prímtényezős felbontásával lehet egyszerűsíteni; a választ prímhatványok szorzataként kell megadni (2^□ · 3^□ · 5^□)
+- vegyes mód (az öt azonossággal), három nehézségi szinttel
 
 Racionális kitevőnél a választ törtként kell beírni (pl. `2/3`, `-5/4`). Az egyenértékű, nem egyszerűsített tört is elfogadott, a program jelzi az egyszerűsített alakot. A levezetés a kitevő kiszámítását is megmutatja, közös nevezővel.
 

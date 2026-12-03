@@ -33,6 +33,12 @@ for (const R of [false, true]) for (const t of api.TOPICS) for (const L of [1, 2
     if (m.variant === 'mix') val = val * 2 ** v(m.k);
     ok = close(val, 2 ** v(ans[0]));
   }
+  else if (m.kind === 'prime') {
+    // logaritmussal: Σ ±e·ln(alap) = Σ kitevő·ln(prím)
+    const lhs = m.terms.reduce((s, t) => s + t.s * v(t.e) * Math.log(t.b), 0);
+    const rhs = m.per.reduce((s, x, i) => s + v(ans[i]) * Math.log(x.p), 0);
+    ok = close(lhs, rhs) && m.per.length <= 3 && m.zeros <= (L === 3 ? 1 : 0);
+  }
   else if (m.kind === 'root') {
     if (m.type === 'toRoot') {
       ok = close((2 ** v(ans[1])) ** (1 / v(ans[0])), 2 ** v(m.e)) && q.check(ans).every(Boolean)
