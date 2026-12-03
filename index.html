@@ -502,6 +502,99 @@ function genRoot(L) {
   };
 }
 
+/* Prímtényezős alak: összetett alapokat prímtényezőkre bontunk, a választ prímhatványok szorzataként kérjük */
+const FACT = {
+  4: { 2: 2 }, 8: { 2: 3 }, 16: { 2: 4 }, 32: { 2: 5 }, 9: { 3: 2 }, 27: { 3: 3 }, 25: { 5: 2 }, 49: { 7: 2 },
+  6: { 2: 1, 3: 1 }, 10: { 2: 1, 5: 1 }, 12: { 2: 2, 3: 1 }, 14: { 2: 1, 7: 1 }, 15: { 3: 1, 5: 1 },
+  18: { 2: 1, 3: 2 }, 20: { 2: 2, 5: 1 }, 24: { 2: 3, 3: 1 }, 36: { 2: 2, 3: 2 }, 45: { 3: 2, 5: 1 },
+  48: { 2: 4, 3: 1 }, 50: { 2: 1, 5: 2 }, 54: { 2: 1, 3: 3 }, 72: { 2: 3, 3: 2 }, 75: { 3: 1, 5: 2 }, 100: { 2: 2, 5: 2 }
+};
+const PB = {
+  1: [4, 6, 8, 9, 10, 12, 15, 18, 25, 27],
+  2: [4, 6, 8, 9, 10, 12, 14, 15, 16, 18, 20, 24, 25, 27, 36, 45],
+  3: [6, 8, 9, 10, 12, 15, 16, 18, 20, 24, 25, 27, 36, 45, 48, 50, 54, 72, 75, 100]
+};
+const PSAME = [[4, 8, 16, 32], [9, 27], [4, 8, 16], [25, 5]];   // azonos prím hatványai (könnyű szint)
+const primesOf = b => FACT[b] ? Object.keys(FACT[b]).map(Number) : [b];
+const kOf = (b, p) => FACT[b] ? (FACT[b][p] || 0) : (b === p ? 1 : 0);
+// alap prímtényezős alakja, pl. 12 -> 2² · 3
+const factStr = b => primesOf(b).map(p => pw(p, I(kOf(b, p)))).join(' · ');
+// (2² · 3)^e ; egyetlen prím első hatványánál nincs zárójel
+const factPow = (b, e) => {
+  const ps = primesOf(b), single = ps.length === 1 && kOf(b, ps[0]) === 1;
+  const inner = factStr(b);
+  if (isOne(e)) return single || ps.length === 1 ? inner : '(' + inner + ')';
+  return (single ? inner : '(' + inner + ')') + '<sup>' + fe(e) + '</sup>';
+};
+const expandPow = (b, e) => primesOf(b).map(p => pw(p, qmul(I(kOf(b, p)), e))).join(' · ');
+
+function genPrime(L, R) {
+  // terms: { b: alap, e: kitevő, s: +1 számlálóban / −1 nevezőben }
+  let terms, form;
+  const ex = () => {
+    if (!R) return L === 1 ? I(r(1, 5)) : L === 2 ? I(r(1, 6)) : I(rnz(-3, 5));
+    return L === 1 ? fE([2, 3], 4, false) : L === 2 ? fE([2, 3, 4], 5, false) : Math.random() < 0.3 ? I(rnz(-3, 4)) : fE([2, 3, 4], 5, true);
+  };
+  if (L === 1) {
+    if (Math.random() < 0.5) { form = 'one'; let b; do { b = pick(PB[1]); } while (primesOf(b).length < 2 && Math.random() < 0.6); terms = [{ b, e: R ? fE([2, 3], 4, false) : I(r(2, 5)), s: 1 }]; }
+    else {
+      form = 'mul'; const g = pick(PSAME); const b1 = pick(g); let b2 = b1; while (b2 === b1) b2 = pick(g);
+      terms = [{ b: b1, e: ex(), s: 1 }, { b: b2, e: ex(), s: 1 }];
+    }
+  } else if (L === 2) {
+    form = Math.random() < 0.5 ? 'mul' : 'div';
+    const b1 = pick(PB[2]); let b2 = b1; while (b2 === b1) b2 = pick(PB[2]);
+    terms = [{ b: b1, e: ex(), s: 1 }, { b: b2, e: ex(), s: form === 'div' ? -1 : 1 }];
+  } else {
+    form = 'frac';
+    const bb = []; while (bb.length < 3) { const b = pick(PB[3]); if (!bb.includes(b)) bb.push(b); }
+    terms = [{ b: bb[0], e: ex(), s: 1 }, { b: bb[1], e: ex(), s: 1 }, { b: bb[2], e: ex(), s: -1 }];
+  }
+  const primes = [...new Set(terms.flatMap(t => primesOf(t.b)))].sort((a, b) => a - b);
+  // prímenként: a tagok kitevő-hozzájárulásai előjellel
+  const per = primes.map(p => {
+    const c = terms.filter(t => kOf(t.b, p) > 0).map(t => ({ v: qmul(I(kOf(t.b, p)), t.e), s: t.s }));
+    const res = c.reduce((acc, x) => x.s > 0 ? qadd(acc, x.v) : qsub(acc, x.v), I(0));
+    return { p, c, res };
+  });
+
+  const show = (f, wrapDiv) => {
+    if (form === 'one') return f(terms[0]);
+    if (form === 'frac') return frac(f(terms[0]) + ' · ' + f(terms[1]), f(terms[2]));
+    const second = f(terms[1]);
+    // osztónál a többtényezős szorzatot zárójelbe tesszük
+    return f(terms[0]) + (form === 'div' ? ' : ' + (wrapDiv && second.includes(' · ') ? '(' + second + ')' : second) : ' · ' + second);
+  };
+  const lhs = show(t => pw(t.b, t.e));
+  const result = per.map(x => pw(x.p, x.res)).join(' · ');
+  const signed = c => c.map((x, i) => i === 0 ? (x.s < 0 ? '−' + par(x.v) : par(x.v)) : ' ' + (x.s < 0 ? '−' : '+') + ' ' + par(x.v)).join('');
+  const chain = [lhs, show(t => factPow(t.b, t.e)), show(t => expandPow(t.b, t.e), true)];
+  if (!R) chain.push(per.map(x => bs(x.p) + '<sup>' + signed(x.c) + '</sup>').join(' · '));
+  chain.push(result);
+  // az egymás után ismétlődő (változatlan) lépéseket elhagyjuk
+  const steps = chain.filter((x, i) => i === 0 || x !== chain[i - 1]).join(' = ');
+  const lines = [['Prímtényezők', [...new Set(terms.map(t => t.b))].filter(b => FACT[b]).map(b => b + ' = ' + factStr(b)).join(', ')]];
+  if (R) per.filter(x => x.c.length > 1).forEach(x => {
+    const es = x.c.map((y, i) => i === 0 && y.s < 0 ? Q(-y.v.n, y.v.d) : y.v);
+    lines.push([bs(x.p) + ' kitevője', sumCalc(es, x.c.map(y => y.s < 0 ? '−' : '+')).line]);
+  });
+
+  const parts = [];
+  per.forEach((x, i) => { parts.push((i === 0 ? lhs + ' = ' : ' · ') + bs(x.p)); parts.push(slot(x.res, 'A ' + x.p + ' kitevője')); });
+  return {
+    kind: 'prime', ask: 'Bontsd az alapokat prímtényezőkre, és írd be a prímek kitevőit.',
+    parts, steps: steps + calcLines(lines), key: lhs,
+    meta: { kind: 'prime', terms, per, zeros: per.filter(x => x.res.n === 0).length, nPrimes: primes.length, L }
+  };
+}
+// legfeljebb 3 különböző prím; 0 kitevő csak nehéz szinten, akkor is legfeljebb egy
+function genPrimeOk(L, R) {
+  let q, g = 0;
+  do { q = genPrime(L, R); g++; }
+  while ((q.meta.nPrimes > 3 || q.meta.zeros > (L === 3 ? 1 : 0) || q.meta.per.some(x => Math.abs(x.res.n) > 40)) && g < 200);
+  return q;
+}
+
 const TOPICS = [
   { id: 'mul', name: 'Szorzás', kind: 'Azonos alapú hatványok szorzása', formula: 'a<sup>m</sup> · a<sup>n</sup> = a<sup>m+n</sup>',
     text: 'Azonos alapú hatványokat úgy szorzunk, hogy az alapot megtartjuk, a kitevőket pedig összeadjuk.',
@@ -523,6 +616,10 @@ const TOPICS = [
   { id: 'root', name: 'Gyökös alak', kind: 'Törtkitevő és gyök', formula: 'a<sup>' + sfrac('m', 'n') + '</sup> = ' + rootH('n', 'a<sup>m</sup>'),
     text: 'A törtkitevő nevezője a gyökkitevő, a számlálója a gyök alatti kitevő (a > 0, n ≥ 2). Négyzetgyöknél a 2-es gyökkitevőt nem írjuk ki.',
     gen: genRoot, ratOnly: true },
+  { id: 'prime', name: 'Prímtényezők', kind: 'Hatványok prímtényezős alakban',
+    formula: '12<sup>3</sup> = (2<sup>2</sup> · 3)<sup>3</sup> = 2<sup>6</sup> · 3<sup>3</sup>',
+    text: 'Bontsd az alapokat prímtényezők szorzatára. Minden prímtényezőt külön hatványozunk (a kitevőket összeszorozzuk), majd az azonos prímek kitevőit összeadjuk, osztásnál kivonjuk.',
+    rtext: 'Törtkitevőnél is ugyanígy: szorzás után közös nevezőre hozva adunk össze.', gen: genPrimeOk, noMix: true },
   { id: 'mixed', name: 'Vegyes', kind: 'Vegyes feladat', formula: 'mind az öt azonosság', formulaR: 'mind a hat tétel',
     text: 'Előbb döntsd el, melyik azonosságot kell használni.', gen: null }
 ];
@@ -546,7 +643,7 @@ function makeQuestion(topicId, level, prevKey, rational) {
   const t = TOPICS.find(x => x.id === topicId);
   let q, guard = 0;
   do {
-    const src = t.gen ? t : pick(TOPICS.filter(x => x.gen && (rational || !x.ratOnly)));
+    const src = t.gen ? t : pick(TOPICS.filter(x => x.gen && !x.noMix && (rational || !x.ratOnly)));
     const R = !!(rational || src.ratOnly);
     q = src.gen(level, R);
     q.topic = src.id; q.rat = R;
