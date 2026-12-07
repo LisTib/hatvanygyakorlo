@@ -738,6 +738,7 @@ function newQuestion() {
   cur = makeQuestion(state.topic, state.level, prevKey, isRat());
   prevKey = cur.key;
   answers = []; attempts = 0; finished = false; hintShown = false;
+  if (window.Gamify) Gamify.newTask();
   const t = TOPICS.find(x => x.id === (state.topic === 'mixed' ? 'mixed' : cur.topic));
   $('qKind').textContent = state.topic === 'mixed' ? 'Vegyes feladat' : t.kind;
   $('qAsk').textContent = cur.ask;
@@ -769,6 +770,8 @@ function finish(firstTry, credit) {
   if (credit) cs.ok += 1;
   state.streak = firstTry ? state.streak + 1 : 0;
   save(); renderTopics(); renderTally();
+  // pont a webfelgen.hu-n (máshol, pl. GitHub Pages-en nem csinál semmit)
+  if (window.Gamify) Gamify.report({ task: cur.topic, correct: !!credit });
   $('bCheck').hidden = true; $('bHint').hidden = true; $('bReveal').hidden = true; $('bNext').hidden = false;
   $('solMath').innerHTML = cur.steps; $('sol').hidden = false;
   renderRule();
@@ -847,5 +850,8 @@ $('bReset').addEventListener('click', () => {
 
 load(); renderTopics(); renderModes(); renderLevels(); renderTally(); newQuestion();
 </script>
+<!-- webfelgen.hu: pontok, szint, napi láng (bejelentkezett tanulóknak) -->
+<script src="https://webfelgen.hu/static/gamify.js"></script>
+<script>if (window.Gamify) Gamify.init({ topic: 'hatvany' });</script>
 </body>
 </html>
